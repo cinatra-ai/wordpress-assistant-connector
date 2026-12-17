@@ -62,6 +62,7 @@
     ],
     "dependencies": [],
     "sdkAbiRange": "^2",
-    "consumes": []
+    "consumes": [],
+    "mcpPrimitivePrefixes": []
   }
 }
