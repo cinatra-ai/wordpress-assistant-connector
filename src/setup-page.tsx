@@ -50,7 +50,10 @@ export default async function WordPressAssistantConnectorSetupPage(
       conformanceId="connector-setup"
       fields={fields}
       aside={
+        // The card seeds its state once; a new reading (Generate credentials
+        // revalidates this route) starts it again.
         <WordPressAssistantConnectionStatus
+          key={String(connected)}
           initialConnected={connected}
           recheck={recheckConnectionAction}
         />

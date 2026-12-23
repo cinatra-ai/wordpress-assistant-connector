@@ -3,8 +3,18 @@
 // re-runs that read (checking, then connected or disconnected).
 
 import * as React from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// A DOM for the re-render case, set before react-dom loads. The file stays in the node
+// environment: a DOM environment does not load the stubbed host packages standalone.
+await vi.hoisted(async () => {
+  const { JSDOM } = await import("jsdom");
+  const { window } = new JSDOM("<!doctype html><body></body>");
+  Object.assign(globalThis, { window, document: window.document });
+});
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -96,6 +106,26 @@ describe("setup page connection status card", () => {
   it("shows Disconnected when no credentials are generated", async () => {
     widgetAuth = () => null;
     expect(await renderPage()).toContain('data-badge="disconnected"');
+  });
+
+  it("turns Connected when the page renders again with generated credentials", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const badge = () => container.querySelector("[data-badge]")?.getAttribute("data-badge");
+
+    widgetAuth = () => null;
+    const before = await WordPressAssistantConnectorSetupPage(PROPS);
+    await act(async () => root.render(before));
+    expect(badge()).toBe("disconnected");
+
+    // Generate credentials revalidates this route: the page renders again into the same tree.
+    widgetAuth = () => CREDENTIALS;
+    const after = await WordPressAssistantConnectorSetupPage(PROPS);
+    await act(async () => root.render(after));
+    expect(badge()).toBe("connected");
+
+    act(() => root.unmount());
   });
 
   it("Check reports checking, then the read's answer", async () => {
