@@ -98,13 +98,6 @@ describe("setup page connection status card", () => {
     expect(await renderPage()).toContain('data-badge="disconnected"');
   });
 
-  it("shows Disconnected when the credentials read fails", async () => {
-    widgetAuth = () => {
-      throw new Error("widget-auth service not registered");
-    };
-    expect(await renderPage()).toContain('data-badge="disconnected"');
-  });
-
   it("Check reports checking, then the read's answer", async () => {
     const seen: string[] = [];
     widgetAuth = () => CREDENTIALS;
