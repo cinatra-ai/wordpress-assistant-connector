@@ -1,8 +1,10 @@
 import "server-only";
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
 import { Badge, Button, Input, FieldGroup, Field, FieldLabel } from "@cinatra-ai/design-primitives";
+import { ConnectorSetupColumns } from "@cinatra-ai/sdk-ui/connector-setup-columns";
 import { ConnectorSetupPage } from "@cinatra-ai/sdk-ui/connector-setup-page";
 // Shared design-system Tabs primitive (cinatra-ai/cinatra#1103) — own subpath
 // only, deliberately NOT re-exported from `/marketplace` (route-graph ratchet).
@@ -25,7 +27,7 @@ import {
 import { CopyButton } from "./copy-button";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "WordPress Widget | Cinatra" };
+export const metadata: Metadata = { title: "WordPress Assistant | Cinatra" };
 
 // The dedicated `/api/webhooks/wordpress` receiver on the Cinatra side has
 // been retired — the WordPress plugin no longer posts publish events there.
@@ -96,15 +98,15 @@ export function readWidgetCredentials(): {
 }
 
 export async function WordPressAssistantSettingsPage({
-  readCredentials = readWidgetCredentials,
-}: { readCredentials?: typeof readWidgetCredentials } = {}) {
+  statusCard,
+}: { statusCard?: (connected: boolean) => ReactNode } = {}) {
   // 'manage' (not 'read'): this render performs webhook-registration writes on
   // load (the idempotent auto-register below), so it is a mutating surface and
   // must gate on manage rights, not mere read visibility.
   await requireExtensionAction("@cinatra-ai/wordpress-assistant-connector", "manage");
   // A failed read is not "none generated": no Generate button is offered then,
   // because generating would invalidate an existing pair.
-  const { config, readFailed } = readCredentials();
+  const { config, readFailed } = readWidgetCredentials();
   const cinatraUrl = cinatraBaseUrl();
   const generatedAt = config?.generatedAt
     ? new Date(config.generatedAt).toLocaleString()
@@ -125,10 +127,82 @@ export async function WordPressAssistantSettingsPage({
     ),
   );
 
+  const fields = (
+    <section className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        {config
+          ? `Last generated ${generatedAt}. Regenerating immediately invalidates the previous values.`
+          : readFailed
+            ? "The credentials could not be read. Reload the page to try again."
+            : "No credentials generated yet. Click Generate credentials to create an API key and webhook secret."}
+      </p>
+
+      {config ? (
+        <FieldGroup className="border-t border-line pt-4">
+          <Field>
+            <FieldLabel>Cinatra URL</FieldLabel>
+            <div className="flex items-center gap-2">
+              <Input
+                readOnly
+                value={cinatraUrl}
+                className="font-mono text-sm"
+              />
+              <CopyButton value={cinatraUrl} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Paste into the WordPress plugin&apos;s{" "}
+              <code>cinatra_url</code> field.
+            </p>
+          </Field>
+          <Field>
+            <FieldLabel>API key</FieldLabel>
+            <div className="flex items-center gap-2">
+              <Input
+                readOnly
+                value={config.apiKey}
+                className="font-mono text-sm"
+              />
+              <CopyButton value={config.apiKey} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Paste into the WordPress plugin&apos;s{" "}
+              <code>cinatra_api_key</code> field. Used as{" "}
+              <code>Authorization: Bearer &lt;key&gt;</code> by the widget.
+            </p>
+          </Field>
+          <Field>
+            <FieldLabel>Webhook secret</FieldLabel>
+            <div className="flex items-center gap-2">
+              <Input
+                readOnly
+                value={config.webhookSecret}
+                className="font-mono text-sm"
+              />
+              <CopyButton value={config.webhookSecret} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Paste into the WordPress plugin&apos;s{" "}
+              <code>cinatra_webhook_secret</code> field. Used to sign{" "}
+              <code>X-Cinatra-Sig-256</code> on outbound webhooks.
+            </p>
+          </Field>
+        </FieldGroup>
+      ) : null}
+
+      {readFailed ? null : (
+        <form action={generateCredentialsAction} className="mt-2">
+          <Button type="submit" variant={config ? "outline" : "default"}>
+            {config ? "Regenerate credentials" : "Generate credentials"}
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+
   return (
     <ConnectorSetupPage
-      title="WordPress Widget"
-      description="Generate credentials for the Cinatra WordPress plugin (cinatra.php)."
+      title="WordPress Assistant"
+      description="Connector setup"
       divider={false}
       className="flex flex-col gap-6 pb-8"
     >
@@ -147,89 +221,19 @@ export async function WordPressAssistantSettingsPage({
           <TabsTrigger value="help">Help</TabsTrigger>
         </TabsListRow>
 
-        <TabsContent value="setup" className="mt-6 w-full max-w-xl">
-          {/* Card-less, Narrow (max-w-xl · 576px), flush-left under the tablist:
-              this connector has no Setup/Connections connection surface, so the
-              Setup tab is a form-only config tab. Per app-connectors.html §II a
-              custom tab's content "narrows to the Narrow width (max-w-xl ·
-              576px) … flush-left under the tabs" and "the form is never wrapped
-              in its own card". No mx-auto (that would centre it and break the
-              header↔content left-edge alignment); no soft-panel wrapper. The
-              in-content section heading is dropped per the owner's review
-              (2026-07-10): the tab label already names the section. */}
-          <section className="flex flex-col gap-4">
-            <p className="text-sm text-muted-foreground">
-              {config
-                ? `Last generated ${generatedAt}. Regenerating immediately invalidates the previous values.`
-                : readFailed
-                  ? "The credentials could not be read. Reload the page to try again."
-                  : "No credentials generated yet. Click Generate credentials to create an API key and webhook secret."}
-            </p>
-
-            {config ? (
-              <FieldGroup className="border-t border-line pt-4">
-                <Field>
-                  <FieldLabel>Cinatra URL</FieldLabel>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      readOnly
-                      value={cinatraUrl}
-                      className="font-mono text-sm"
-                    />
-                    <CopyButton value={cinatraUrl} />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Paste into the WordPress plugin&apos;s{" "}
-                    <code>cinatra_url</code> field.
-                  </p>
-                </Field>
-                <Field>
-                  <FieldLabel>API key</FieldLabel>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      readOnly
-                      value={config.apiKey}
-                      className="font-mono text-sm"
-                    />
-                    <CopyButton value={config.apiKey} />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Paste into the WordPress plugin&apos;s{" "}
-                    <code>cinatra_api_key</code> field. Used as{" "}
-                    <code>Authorization: Bearer &lt;key&gt;</code> by the widget.
-                  </p>
-                </Field>
-                <Field>
-                  <FieldLabel>Webhook secret</FieldLabel>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      readOnly
-                      value={config.webhookSecret}
-                      className="font-mono text-sm"
-                    />
-                    <CopyButton value={config.webhookSecret} />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Paste into the WordPress plugin&apos;s{" "}
-                    <code>cinatra_webhook_secret</code> field. Used to sign{" "}
-                    <code>X-Cinatra-Sig-256</code> on outbound webhooks.
-                  </p>
-                </Field>
-              </FieldGroup>
-            ) : null}
-
-            {/* Contract rule: the action button sits at the END of the tab
-                content, below the fields — matching the spec config-tab render
-                where the primary action closes the content ("ending in its own
-                Save", app-connectors.html §II). */}
-            {readFailed ? null : (
-              <form action={generateCredentialsAction} className="mt-2">
-                <Button type="submit" variant={config ? "outline" : "default"}>
-                  {config ? "Regenerate credentials" : "Generate credentials"}
-                </Button>
-              </form>
-            )}
-          </section>
+        <TabsContent
+          value="setup"
+          className={statusCard ? "mt-6 w-full" : "mt-6 w-full max-w-xl"}
+        >
+          {statusCard ? (
+            <ConnectorSetupColumns
+              conformanceId="connector-setup"
+              fields={fields}
+              aside={statusCard(Boolean(config))}
+            />
+          ) : (
+            fields
+          )}
         </TabsContent>
 
         {/* WordPress MCP Adapter status — per-instance list. Narrow (max-w-xl),
