@@ -23,7 +23,7 @@ export type ConnectionReading = { connected: boolean };
  * One Check: report "checking", run the read, then report its answer. A read
  * that throws reports "disconnected", never an error.
  */
-export async function runConnectionCheck(
+async function runConnectionCheck(
   recheck: () => Promise<ConnectionReading>,
   report: (status: ConnectionStatus) => void,
 ): Promise<ConnectionStatus> {

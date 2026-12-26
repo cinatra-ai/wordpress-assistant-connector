@@ -1,6 +1,4 @@
-// A failed widget-credentials read on page load: the setup page still renders and
-// its status card shows Disconnected. The setup page, the settings page, the deps
-// slot and `register(ctx)` are all real; only the host and UI packages are stubs.
+// Exercise both columns through the registered host providers.
 
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,10 +10,9 @@ vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children?: React.ReactNode }) =>
     React.createElement("a", { href }, children),
 }));
-vi.mock("lucide-react", () => ({ RefreshCwIcon: () => null }));
-vi.mock("@cinatra-ai/sdk-extensions", () => ({
-  requireExtensionAction: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock("lucide-react", () => ({ RefreshCwIcon: () => null, Check: () => null, Copy: () => null }));
+const requireExtensionAction = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("@cinatra-ai/sdk-extensions", () => ({ requireExtensionAction }));
 vi.mock("@cinatra-ai/sdk-ui/connector-setup-columns", () => ({
   ConnectorSetupColumns: ({ fields, aside }: { fields: React.ReactNode; aside: React.ReactNode }) =>
     React.createElement(React.Fragment, null, fields, aside),
@@ -62,16 +59,50 @@ async function renderPage(): Promise<string> {
   return renderToStaticMarkup(await WordPressAssistantConnectorSetupPage(PROPS));
 }
 
-describe("setup page with a failed credentials read", () => {
+describe("setup page credentials", () => {
+  const credentials = { apiKey: "test-key", webhookSecret: "test-secret", generatedAt: "2026-01-01" };
+  function failRead(): never {
+    throw new Error("read failed");
+  }
+
+  it("uses the first failure for both columns even if a retry would succeed", async () => {
+    const read = vi.fn(() => credentials).mockImplementationOnce(failRead);
+    bindHost({ read });
+    const html = await renderPage();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(html).toContain("The credentials could not be read.");
+    expect(html).not.toContain("<input");
+    expect(html).not.toContain("<form");
+    expect(html).toContain('data-badge="disconnected"');
+  });
+
+  it("uses the first success for both columns even if a retry would fail", async () => {
+    const read = vi.fn<() => typeof credentials>(failRead).mockReturnValueOnce(credentials);
+    bindHost({ read });
+    requireExtensionAction.mockClear();
+    const html = await renderPage();
+    expect(requireExtensionAction).toHaveBeenCalledTimes(1);
+    expect(requireExtensionAction).toHaveBeenCalledWith(PROPS.packageId, "manage");
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(html).toContain("Last generated");
+    expect(html).toContain('value="test-key"');
+    expect(html).toContain('value="test-secret"');
+    expect(html).toContain("Regenerate credentials");
+    expect(html).toContain('data-badge="connected"');
+  });
+
+  it("rejects before reading credentials when manage access is refused", async () => {
+    const read = vi.fn(() => credentials);
+    bindHost({ read });
+    requireExtensionAction.mockClear().mockRejectedValueOnce(new Error("refused"));
+    await expect(renderPage()).rejects.toThrow("refused");
+    expect(requireExtensionAction).toHaveBeenCalledTimes(1);
+    expect(requireExtensionAction).toHaveBeenCalledWith(PROPS.packageId, "manage");
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it.each([
-    [
-      "the read throws",
-      {
-        read: () => {
-          throw new Error("read failed");
-        },
-      },
-    ],
+    ["the read throws", { read: failRead }],
     ["the widget-auth service is not registered", null],
   ])("loads and shows Disconnected when %s", async (_case, widgetAuth) => {
     bindHost(widgetAuth);

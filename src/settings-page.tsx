@@ -83,21 +83,28 @@ async function deleteWebhookSubscriptionAction(instanceId: string, subscriptionI
   revalidatePath("/connectors/cinatra-ai/wordpress-assistant-connector/setup");
 }
 
-export async function WordPressAssistantSettingsPage() {
+/** The one guarded read of the widget credentials. The caller checks access first. */
+export function readWidgetCredentials(): {
+  config: WordPressWidgetAuthConfig | null;
+  readFailed: boolean;
+} {
+  try {
+    return { config: getWordPressAssistantDeps().readWidgetAuthConfig(), readFailed: false };
+  } catch {
+    return { config: null, readFailed: true };
+  }
+}
+
+export async function WordPressAssistantSettingsPage({
+  readCredentials = readWidgetCredentials,
+}: { readCredentials?: typeof readWidgetCredentials } = {}) {
   // 'manage' (not 'read'): this render performs webhook-registration writes on
   // load (the idempotent auto-register below), so it is a mutating surface and
   // must gate on manage rights, not mere read visibility.
   await requireExtensionAction("@cinatra-ai/wordpress-assistant-connector", "manage");
-  // A failed read must not break the page: the status card beside this column
-  // shows Disconnected. A failed read is not "none generated", so no Generate
-  // button is offered then: generating would invalidate an existing pair.
-  let config: WordPressWidgetAuthConfig | null = null;
-  let readFailed = false;
-  try {
-    config = getWordPressAssistantDeps().readWidgetAuthConfig();
-  } catch {
-    readFailed = true;
-  }
+  // A failed read is not "none generated": no Generate button is offered then,
+  // because generating would invalidate an existing pair.
+  const { config, readFailed } = readCredentials();
   const cinatraUrl = cinatraBaseUrl();
   const generatedAt = config?.generatedAt
     ? new Date(config.generatedAt).toLocaleString()
