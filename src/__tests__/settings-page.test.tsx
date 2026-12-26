@@ -116,7 +116,9 @@ describe("setup page — owner review PR#36 (2026-07-10)", () => {
     expect(html).not.toContain("WordPress MCP Adapter"); // heading removed
     // Empty state (no sites) still renders the add CTA.
     expect(html).toContain("No WordPress sites are connected yet");
-    expect(html).toContain("Add MCP server");
+    expect(html).toContain(
+      '<a href="/connectors/cinatra-ai/wordpress-mcp-connector/setup">Add MCP server</a>',
+    );
   });
 
   it("ask 2 + ask 5: Webhooks tab drops its heading and its technical copy", async () => {

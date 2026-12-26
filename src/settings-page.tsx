@@ -423,7 +423,9 @@ export async function WordPressMcpAdapterSection() {
           variant="outline"
           className="h-auto rounded-control border-line bg-surface-strong px-4 py-2 text-foreground hover:border-foreground/30 hover:bg-surface-muted"
         >
-          <Link href="/connectors/wordpress">Add MCP server</Link>
+          <Link href="/connectors/cinatra-ai/wordpress-mcp-connector/setup">
+            Add MCP server
+          </Link>
         </Button>
       </div>
     </section>
