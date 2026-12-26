@@ -98,6 +98,7 @@ vi.mock("../deps", () => ({
 
 import WordPressAssistantConnectorSetupPage from "../setup-page";
 import {
+  metadata,
   WebhookSubscriptionsSection,
   WordPressAssistantSettingsPage,
   WordPressMcpAdapterSection,
@@ -161,6 +162,28 @@ describe("setup page connection status card", () => {
     widgetAuth.mockReset().mockReturnValue(null);
   });
 
+  it("exports the WordPress Assistant page title", () => {
+    expect(metadata.title).toBe("WordPress Assistant | Cinatra");
+  });
+
+  it.each([
+    { config: CREDENTIALS, readFailed: false, connected: true, message: "Last generated" },
+    { config: null, readFailed: true, connected: false, message: "The credentials could not be read" },
+  ])("shares one injected read between fields and status when readFailed=$readFailed", async ({
+    config, readFailed, connected, message,
+  }) => {
+    const readCredentials = vi.fn(() => ({ config, readFailed }));
+    const statusCard = vi.fn((_connected: boolean) => null);
+    const page = document.createElement("div");
+    page.innerHTML = renderToStaticMarkup(await WordPressAssistantSettingsPage({ readCredentials, statusCard }));
+    expect(readCredentials).toHaveBeenCalledTimes(1);
+    expect(widgetAuth).not.toHaveBeenCalled();
+    expect(statusCard).toHaveBeenCalledWith(connected);
+    const fields = page.querySelector('[data-column="fields"]')!;
+    expect(fields.textContent).toContain(message);
+    if (readFailed) expect(fields.querySelector("button")).toBeNull();
+  });
+
   it("places the fields and status below the header and tabs in Setup only", async () => {
     widgetAuth.mockReturnValue(CREDENTIALS);
     const page = document.createElement("div");
@@ -168,9 +191,13 @@ describe("setup page connection status card", () => {
     const setup = page.querySelector('[data-tab="setup"]')!;
     expect(setup.className).toBe("mt-6 w-full");
     const columns = setup.querySelector(':scope > [data-conformance-id="connector-setup"]')!;
-    expect(page.querySelector("h1")?.textContent).toBe("WordPress Assistant");
+    const heading = page.querySelector("h1")!;
+    const nav = page.querySelector("nav")!;
+    expect(heading.textContent).toBe("WordPress Assistant");
     expect(page.querySelector("h1 + p")?.textContent).toBe("Connector setup");
-    expect(page.querySelector("nav")?.textContent).toContain("Setup");
+    expect(nav.textContent).toContain("Setup");
+    expect(heading.compareDocumentPosition(nav)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(nav.compareDocumentPosition(columns)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING);
     expect(columns.querySelector("h1, nav")).toBeNull();
     expect(columns.querySelector('[data-column="fields"] > section')?.textContent).toContain("Last generated");
     const aside = columns.querySelector('[data-column="aside"]')!;

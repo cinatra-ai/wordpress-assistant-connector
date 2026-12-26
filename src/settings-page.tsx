@@ -99,14 +99,18 @@ export function readWidgetCredentials(): {
 
 export async function WordPressAssistantSettingsPage({
   statusCard,
-}: { statusCard?: (connected: boolean) => ReactNode } = {}) {
+  readCredentials = readWidgetCredentials,
+}: {
+  statusCard?: (connected: boolean) => ReactNode;
+  readCredentials?: typeof readWidgetCredentials;
+} = {}) {
   // 'manage' (not 'read'): this render performs webhook-registration writes on
   // load (the idempotent auto-register below), so it is a mutating surface and
   // must gate on manage rights, not mere read visibility.
   await requireExtensionAction("@cinatra-ai/wordpress-assistant-connector", "manage");
   // A failed read is not "none generated": no Generate button is offered then,
   // because generating would invalidate an existing pair.
-  const { config, readFailed } = readWidgetCredentials();
+  const { config, readFailed } = readCredentials();
   const cinatraUrl = cinatraBaseUrl();
   const generatedAt = config?.generatedAt
     ? new Date(config.generatedAt).toLocaleString()
