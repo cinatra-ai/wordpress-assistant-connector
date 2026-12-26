@@ -70,7 +70,8 @@ describe("setup page credentials", () => {
     bindHost({ read });
     const html = await renderPage();
     expect(read).toHaveBeenCalledTimes(1);
-    expect(html).toContain("The credentials could not be read.");
+    expect(html).toContain("The credentials could not be read. Reload the page to try again.");
+    expect(html).not.toContain("Generate credentials");
     expect(html).not.toContain("<input");
     expect(html).not.toContain("<form");
     expect(html).toContain('data-badge="disconnected"');

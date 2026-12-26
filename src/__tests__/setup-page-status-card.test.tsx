@@ -1,6 +1,4 @@
-// The setup page draws its own "Connection status" card in the right column,
-// seeded from the widget credentials read through the deps slot, and its Check
-// re-runs that read (checking, then connected or disconnected).
+// The Setup tab shows the widget credentials and their connection status.
 
 import * as React from "react";
 import { act } from "react";
@@ -18,18 +16,42 @@ await vi.hoisted(async () => {
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("lucide-react", () => ({ RefreshCwIcon: () => null }));
+vi.mock("lucide-react", () => ({ RefreshCwIcon: () => null, Check: () => null, Copy: () => null }));
 const requireExtensionAction = vi.fn();
 vi.mock("@cinatra-ai/sdk-extensions", () => ({
   requireExtensionAction: (...args: unknown[]) => requireExtensionAction(...args),
 }));
 vi.mock("next/link", () => ({ default: () => null }));
 vi.mock("@cinatra-ai/sdk-ui/tabs", () => ({
-  Tabs: () => null, TabsListRow: () => null, TabsTrigger: () => null, TabsContent: () => null,
+  Tabs: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  TabsListRow: ({ children }: React.PropsWithChildren) => <nav>{children}</nav>,
+  TabsTrigger: ({ children }: React.PropsWithChildren) => <span>{children}</span>,
+  TabsContent: ({ value, className, children }: React.PropsWithChildren<{
+    value: string;
+    className: string;
+  }>) => (
+    <div data-tab={value} className={className}>
+      {/* Skip the async server sections in the DOM test. */}
+      {React.Children.map(children, (child) =>
+        React.isValidElement(child) &&
+        (child.type === WordPressMcpAdapterSection || child.type === WebhookSubscriptionsSection)
+          ? null
+          : child,
+      )}
+    </div>
+  ),
 }));
 vi.mock("@cinatra-ai/sdk-ui/connector-setup-page", () => ({
-  ConnectorSetupPage: () =>
-    React.createElement("div", { "data-slot": "settings-page" }, "settings"),
+  ConnectorSetupPage: ({ title, description, children }: React.PropsWithChildren<{
+    title: string;
+    description: string;
+  }>) => (
+    <main>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      {children}
+    </main>
+  ),
 }));
 vi.mock("@cinatra-ai/sdk-ui/connector-setup-columns", () => ({
   ConnectorSetupColumns: ({
@@ -75,6 +97,12 @@ vi.mock("../deps", () => ({
 }));
 
 import WordPressAssistantConnectorSetupPage from "../setup-page";
+import {
+  metadata,
+  WebhookSubscriptionsSection,
+  WordPressAssistantSettingsPage,
+  WordPressMcpAdapterSection,
+} from "../settings-page";
 
 const PROPS = { packageId: "@cinatra-ai/wordpress-assistant-connector", slug: "wordpress-assistant-connector", searchParams: {} };
 const CREDENTIALS = { apiKey: "k", webhookSecret: "s", generatedAt: "2026-01-01T00:00:00.000Z" };
@@ -134,13 +162,60 @@ describe("setup page connection status card", () => {
     widgetAuth.mockReset().mockReturnValue(null);
   });
 
-  it("draws the settings page in the fields column and the card in the status column", async () => {
+  it("exports the WordPress Assistant page title", () => {
+    expect(metadata.title).toBe("WordPress Assistant | Cinatra");
+  });
+
+  it.each([
+    { config: CREDENTIALS, readFailed: false, connected: true, message: "Last generated" },
+    { config: null, readFailed: true, connected: false, message: "The credentials could not be read" },
+  ])("shares one injected read between fields and status when readFailed=$readFailed", async ({
+    config, readFailed, connected, message,
+  }) => {
+    const readCredentials = vi.fn(() => ({ config, readFailed }));
+    const statusCard = vi.fn((_connected: boolean) => null);
+    const page = document.createElement("div");
+    page.innerHTML = renderToStaticMarkup(await WordPressAssistantSettingsPage({ readCredentials, statusCard }));
+    expect(readCredentials).toHaveBeenCalledTimes(1);
+    expect(widgetAuth).not.toHaveBeenCalled();
+    expect(statusCard).toHaveBeenCalledWith(connected);
+    const fields = page.querySelector('[data-column="fields"]')!;
+    expect(fields.textContent).toContain(message);
+    if (readFailed) expect(fields.querySelector("button")).toBeNull();
+  });
+
+  it("places the fields and status below the header and tabs in Setup only", async () => {
     widgetAuth.mockReturnValue(CREDENTIALS);
-    const html = await renderPage();
-    expect(html).toContain('data-conformance-id="connector-setup"');
-    expect(html).toMatch(/data-column="fields"><div data-slot="settings-page">settings<\/div><\/div>/);
-    expect(html).toMatch(/data-column="aside"><section data-status="connected">Connection status/);
-    expect(html).toContain(">Check</button>");
+    const page = document.createElement("div");
+    page.innerHTML = await renderPage();
+    const setup = page.querySelector('[data-tab="setup"]')!;
+    expect(setup.className).toBe("mt-6 w-full");
+    const columns = setup.querySelector(':scope > [data-conformance-id="connector-setup"]')!;
+    const heading = page.querySelector("h1")!;
+    const nav = page.querySelector("nav")!;
+    expect(heading.textContent).toBe("WordPress Assistant");
+    expect(page.querySelector("h1 + p")?.textContent).toBe("Connector setup");
+    expect(nav.textContent).toContain("Setup");
+    expect(heading.compareDocumentPosition(nav)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(nav.compareDocumentPosition(columns)).toBe(window.Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(columns.querySelector("h1, nav")).toBeNull();
+    expect(columns.querySelector('[data-column="fields"] > section')?.textContent).toContain("Last generated");
+    const aside = columns.querySelector('[data-column="aside"]')!;
+    expect(aside.querySelector('[data-status="connected"]')?.textContent).toContain("Connection status");
+    expect(aside.querySelector("button")?.textContent).toBe("Check");
+    for (const tab of ["mcp", "webhooks", "help"]) {
+      const panel = page.querySelector(`[data-tab="${tab}"]`)!;
+      expect(panel.querySelector("[data-status], [data-column]")).toBeNull();
+    }
+  });
+
+  it("keeps Setup narrow without a status card or columns by default", async () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToStaticMarkup(await WordPressAssistantSettingsPage());
+    const setup = page.querySelector('[data-tab="setup"]')!;
+    expect(setup.className).toBe("mt-6 w-full max-w-xl");
+    expect(setup.querySelector(":scope > section")?.textContent).toContain("Generate credentials");
+    expect(page.querySelector("[data-status], [data-column]")).toBeNull();
   });
 
   it("shows Connected when the widget credentials are generated", async () => {

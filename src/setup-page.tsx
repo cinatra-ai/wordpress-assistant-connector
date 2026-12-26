@@ -1,10 +1,4 @@
-// Dispatch-route entry — mounted by the dynamic /connectors catch-all via
-// src/lib/connector-setup-pages.ts.
-//
-// The page draws its own two columns: the settings page (header, tabs and
-// their content) on the left, and the "Connection status" card on the right
-// (app-connectors.html §II). Both columns share one credentials read.
-import { ConnectorSetupColumns } from "@cinatra-ai/sdk-ui/connector-setup-columns";
+// The connector route adds a connection status card to the Setup tab.
 import { requireExtensionAction } from "@cinatra-ai/sdk-extensions";
 import { readWidgetCredentials, WordPressAssistantSettingsPage } from "./settings-page";
 import {
@@ -32,22 +26,14 @@ export async function recheckConnectionAction(): Promise<ConnectionReading> {
 export default async function WordPressAssistantConnectorSetupPage(
   _props: ConnectorSetupPageProps,
 ) {
-  let reading: ReturnType<typeof readWidgetCredentials> | undefined;
-  const readOnce = () => (reading ??= readWidgetCredentials());
-  const fields = await WordPressAssistantSettingsPage({ readCredentials: readOnce });
-  const connected = Boolean(readOnce().config);
-  return (
-    <ConnectorSetupColumns
-      conformanceId="connector-setup"
-      fields={fields}
-      aside={
-        // Each page render resets the card and isolates pending checks.
-        <WordPressAssistantConnectionStatus
-          key={crypto.randomUUID()}
-          initialConnected={connected}
-          recheck={recheckConnectionAction}
-        />
-      }
-    />
-  );
+  return WordPressAssistantSettingsPage({
+    statusCard: (connected) => (
+      // A fresh key isolates pending checks across page renders.
+      <WordPressAssistantConnectionStatus
+        key={crypto.randomUUID()}
+        initialConnected={connected}
+        recheck={recheckConnectionAction}
+      />
+    ),
+  });
 }
