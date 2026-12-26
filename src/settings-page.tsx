@@ -19,6 +19,7 @@ import { requireExtensionAction } from "@cinatra-ai/sdk-extensions";
 import {
   getWordPressAssistantDeps,
   type WordPressMcpAdapterStatus,
+  type WordPressWidgetAuthConfig,
   type WordPressWebhookSubscription,
 } from "./deps";
 import { CopyButton } from "./copy-button";
@@ -82,12 +83,28 @@ async function deleteWebhookSubscriptionAction(instanceId: string, subscriptionI
   revalidatePath("/connectors/cinatra-ai/wordpress-assistant-connector/setup");
 }
 
-export async function WordPressAssistantSettingsPage() {
+/** The one guarded read of the widget credentials. The caller checks access first. */
+export function readWidgetCredentials(): {
+  config: WordPressWidgetAuthConfig | null;
+  readFailed: boolean;
+} {
+  try {
+    return { config: getWordPressAssistantDeps().readWidgetAuthConfig(), readFailed: false };
+  } catch {
+    return { config: null, readFailed: true };
+  }
+}
+
+export async function WordPressAssistantSettingsPage({
+  readCredentials = readWidgetCredentials,
+}: { readCredentials?: typeof readWidgetCredentials } = {}) {
   // 'manage' (not 'read'): this render performs webhook-registration writes on
   // load (the idempotent auto-register below), so it is a mutating surface and
   // must gate on manage rights, not mere read visibility.
   await requireExtensionAction("@cinatra-ai/wordpress-assistant-connector", "manage");
-  const config = getWordPressAssistantDeps().readWidgetAuthConfig();
+  // A failed read is not "none generated": no Generate button is offered then,
+  // because generating would invalidate an existing pair.
+  const { config, readFailed } = readCredentials();
   const cinatraUrl = cinatraBaseUrl();
   const generatedAt = config?.generatedAt
     ? new Date(config.generatedAt).toLocaleString()
@@ -144,7 +161,9 @@ export async function WordPressAssistantSettingsPage() {
             <p className="text-sm text-muted-foreground">
               {config
                 ? `Last generated ${generatedAt}. Regenerating immediately invalidates the previous values.`
-                : "No credentials generated yet. Click Generate credentials to create an API key and webhook secret."}
+                : readFailed
+                  ? "The credentials could not be read. Reload the page to try again."
+                  : "No credentials generated yet. Click Generate credentials to create an API key and webhook secret."}
             </p>
 
             {config ? (
@@ -203,11 +222,13 @@ export async function WordPressAssistantSettingsPage() {
                 content, below the fields — matching the spec config-tab render
                 where the primary action closes the content ("ending in its own
                 Save", app-connectors.html §II). */}
-            <form action={generateCredentialsAction} className="mt-2">
-              <Button type="submit" variant={config ? "outline" : "default"}>
-                {config ? "Regenerate credentials" : "Generate credentials"}
-              </Button>
-            </form>
+            {readFailed ? null : (
+              <form action={generateCredentialsAction} className="mt-2">
+                <Button type="submit" variant={config ? "outline" : "default"}>
+                  {config ? "Regenerate credentials" : "Generate credentials"}
+                </Button>
+              </form>
+            )}
           </section>
         </TabsContent>
 
