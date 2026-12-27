@@ -47,6 +47,8 @@ export type WordPressWidgetAuthConfig = {
  * host rows always carry them). */
 export type WordPressAssistantInstance = {
   id: string;
+  /** The organization the site belongs to. */
+  orgId?: string;
   name: string;
   siteUrl: string;
   username: string;
@@ -76,6 +78,9 @@ export type WordPressMcpAdapterStatus =
   | "unreachable";
 
 export interface WordPressAssistantConnectorDeps {
+  /** The caller's own organization and user id from the host's session, never from
+   * the form; null without an active organization. */
+  resolveTrustedSessionBinding: () => Promise<{ orgId: string; runBy: string } | null>;
   /** Read the stored widget auth config (null when never generated). */
   readWidgetAuthConfig: () => WordPressWidgetAuthConfig | null;
   /** WRITER — mint + persist a fresh widget API key + webhook secret

@@ -54,6 +54,7 @@ vi.mock("@cinatra-ai/design-primitives", () => ({
 }));
 
 const depsStub = {
+  resolveTrustedSessionBinding: async () => null,
   readWidgetAuthConfig: () => ({
     generatedAt: Date.now(),
     apiKey: "api-key-fixture",

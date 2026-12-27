@@ -45,6 +45,9 @@ function bindHost(widgetAuth: { read: () => unknown } | null): void {
   register({
     capabilities: {
       resolveProviders: (capability: string) => {
+        if (capability === "@cinatra-ai/host:instance-connection-gate") {
+          return [{ impl: { resolveTrustedSessionBinding: async () => null } }];
+        }
         if (capability === "@cinatra-ai/host:wordpress-mcp") {
           return [{ impl: { getAPISettings: () => ({ instances: [] }) } }];
         }

@@ -15,7 +15,7 @@ For agent-level WordPress tool access, install the [WordPress MCP Adapter](https
 
 - Generate and rotate the API key and webhook secret used by the Cinatra WordPress plugin
 - Display the Cinatra URL and credentials as copyable fields for pasting into the WordPress administration panel
-- Automatically register a `post_published` webhook on every configured WordPress instance
+- Automatically register a `post_published` webhook on the WordPress sites of your organization when the settings page opens
 - List active webhook subscriptions per site and remove individual subscriptions
 - Probe each configured WordPress instance for the WordPress MCP Adapter plugin and show its status (registered, not installed, auth error, or unreachable)
 - Display the resolved MCP endpoint URL for each site in the settings page
