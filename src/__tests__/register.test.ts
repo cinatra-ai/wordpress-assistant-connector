@@ -9,6 +9,7 @@
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
+import { cinatra } from "../../package.json";
 import { register } from "../register";
 import {
   getWordPressAssistantDeps,
@@ -47,6 +48,11 @@ const SUB = {
 beforeEach(() => {
   vi.clearAllMocks();
   _resetWordPressAssistantDepsForTests();
+});
+
+it("declares WordPress as the paired brand and includes a connector logo", () => {
+  expect(cinatra.pairedBrand).toBe("WordPress");
+  expect(cinatra.logo).toMatch(/\S/);
 });
 
 describe("register(ctx) — deps binding (cinatra#172 Stage H3)", () => {
