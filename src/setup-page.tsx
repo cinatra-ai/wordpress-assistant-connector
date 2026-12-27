@@ -18,9 +18,10 @@ export async function recheckConnectionAction(): Promise<ConnectionReading> {
   try {
     await requireExtensionAction("@cinatra-ai/wordpress-assistant-connector", "read");
   } catch {
-    return { connected: false };
+    return { connected: null };
   }
-  return { connected: Boolean(readWidgetCredentials().config) };
+  const { config, readFailed } = readWidgetCredentials();
+  return { connected: readFailed ? null : Boolean(config) };
 }
 
 export default async function WordPressAssistantConnectorSetupPage(
