@@ -20,6 +20,7 @@ import { requireExtensionAction } from "@cinatra-ai/sdk-extensions";
 // "use server" actions CANNOT close over the render-time ctx, hence the slot.
 import {
   getWordPressAssistantDeps,
+  type WordPressAssistantInstance,
   type WordPressMcpAdapterStatus,
   type WordPressWidgetAuthConfig,
   type WordPressWebhookSubscription,
@@ -57,16 +58,25 @@ function cinatraBaseUrl(): string {
   return getWordPressAssistantDeps().publicBaseUrl?.() ?? "http://localhost:3000";
 }
 
+/** The webhooks of a site are changed by its own organization: the caller's active
+ * organization, as the host reports it, is the one stored on the site. A site
+ * without a stored organization needs only the manage right. */
+function canChangeWebhooks(instance: WordPressAssistantInstance, orgId: string | undefined): boolean {
+  return !instance.orgId || instance.orgId === orgId;
+}
+
 async function registerWebhooksAction(instanceId: string) {
   "use server";
   await requireExtensionAction("@cinatra-ai/wordpress-assistant-connector", "manage");
-  const instance = getWordPressAssistantDeps().readInstanceById(instanceId);
-  if (!instance) {
+  const deps = getWordPressAssistantDeps();
+  const binding = await deps.resolveTrustedSessionBinding();
+  const instance = deps.readInstanceById(instanceId);
+  if (!instance || !canChangeWebhooks(instance, binding?.orgId)) {
     throw new Error("WordPress instance not found.");
   }
   const cinatraUrl = cinatraBaseUrl();
   const targetUrl = `${cinatraUrl.replace(/\/+$/, "")}${WORDPRESS_PUBLISH_WEBHOOK_PATH}`;
-  await getWordPressAssistantDeps().registerWebhookSubscription(instance, {
+  await deps.registerWebhookSubscription(instance, {
     event_type: "post_published",
     target_url: targetUrl,
     post_types: [],
@@ -77,11 +87,13 @@ async function registerWebhooksAction(instanceId: string) {
 async function deleteWebhookSubscriptionAction(instanceId: string, subscriptionId: string) {
   "use server";
   await requireExtensionAction("@cinatra-ai/wordpress-assistant-connector", "manage");
-  const instance = getWordPressAssistantDeps().readInstanceById(instanceId);
-  if (!instance) {
+  const deps = getWordPressAssistantDeps();
+  const binding = await deps.resolveTrustedSessionBinding();
+  const instance = deps.readInstanceById(instanceId);
+  if (!instance || !canChangeWebhooks(instance, binding?.orgId)) {
     throw new Error("WordPress instance not found.");
   }
-  await getWordPressAssistantDeps().removeWebhookSubscription(instance, subscriptionId);
+  await deps.removeWebhookSubscription(instance, subscriptionId);
   revalidatePath("/connectors/cinatra-ai/wordpress-assistant-connector/setup");
 }
 
@@ -116,14 +128,21 @@ export async function WordPressAssistantSettingsPage({
     ? new Date(config.generatedAt).toLocaleString()
     : null;
 
-  // Auto-register webhooks for all configured instances on every page load.
+  // Auto-register webhooks for the caller's own sites on every page load.
   // The WP endpoint returns 409 on duplicate — treated as success — so this is idempotent.
   // Errors are swallowed; the "Register webhooks" button remains as manual retry fallback.
-  const instancesForAutoReg = getWordPressAssistantDeps().listInstances();
+  const deps = getWordPressAssistantDeps();
+  let orgId: string | undefined;
+  try {
+    orgId = (await deps.resolveTrustedSessionBinding())?.orgId;
+  } catch {
+    // Only sites without a stored organization can be registered in this case.
+  }
+  const instancesForAutoReg = deps.listInstances().filter((instance) => canChangeWebhooks(instance, orgId));
   const targetUrlForAutoReg = `${cinatraUrl.replace(/\/+$/, "")}${WORDPRESS_PUBLISH_WEBHOOK_PATH}`;
   await Promise.allSettled(
     instancesForAutoReg.map((instance) =>
-      getWordPressAssistantDeps().registerWebhookSubscription(instance, {
+      deps.registerWebhookSubscription(instance, {
         event_type: "post_published",
         target_url: targetUrlForAutoReg,
         post_types: [],

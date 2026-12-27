@@ -67,6 +67,7 @@ function makeStub(extra: Record<string, unknown>) {
       webhookSecret: "webhook-secret-fixture",
     }),
     generateWidgetAuthConfig: vi.fn(),
+    resolveTrustedSessionBinding: async () => null,
     listInstances: () => [INSTANCE],
     registerWebhookSubscription,
     readInstanceById: () => undefined,

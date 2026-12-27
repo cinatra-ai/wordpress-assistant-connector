@@ -29,6 +29,8 @@ project's merged pull request and release-tag history.
 
 ## Unreleased
 
+- Only a site's own organization can register or remove its webhooks. Sites without a stored organization keep their existing behavior.
+
 - docs(readme): expand README to the org standard (#19) (#20)
 - fix(ui): shadcn raw-element fixes + ramp ui-gate to error (#21)
 - ci: adopt source-leak-gate (#22)

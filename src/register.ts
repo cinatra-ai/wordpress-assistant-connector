@@ -35,6 +35,9 @@ type HostWordPressWidgetAuthShape = {
   read: WordPressAssistantConnectorDeps["readWidgetAuthConfig"];
   generate: WordPressAssistantConnectorDeps["generateWidgetAuthConfig"];
 };
+type HostInstanceConnectionGateShape = {
+  resolveTrustedSessionBinding: WordPressAssistantConnectorDeps["resolveTrustedSessionBinding"];
+};
 type HostWordPressMcpShape = {
   getAPISettings: () => {
     instances: ReturnType<WordPressAssistantConnectorDeps["listInstances"]>;
@@ -73,7 +76,10 @@ function buildHostBoundDeps(ctx: ExtensionHostContext): WordPressAssistantConnec
     hostService<HostWordPressWidgetAuthShape>(ctx, "@cinatra-ai/host:wordpress-widget-auth");
   const wordpressMcp = () =>
     hostService<HostWordPressMcpShape>(ctx, "@cinatra-ai/host:wordpress-mcp");
+  const instanceConnectionGate = () =>
+    hostService<HostInstanceConnectionGateShape>(ctx, "@cinatra-ai/host:instance-connection-gate");
   return {
+    resolveTrustedSessionBinding: () => instanceConnectionGate().resolveTrustedSessionBinding(),
     readWidgetAuthConfig: () => widgetAuth().read(),
     // WRITER — only ever reached through the settings page's manage-gated
     // "use server" action (the host service's TRUST note documents the

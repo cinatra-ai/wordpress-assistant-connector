@@ -93,7 +93,11 @@ vi.mock("@cinatra-ai/sdk-ui/connection-status-card", () => ({
 
 const widgetAuth = vi.fn();
 vi.mock("../deps", () => ({
-  getWordPressAssistantDeps: () => ({ readWidgetAuthConfig: widgetAuth, listInstances: () => [] }),
+  getWordPressAssistantDeps: () => ({
+    readWidgetAuthConfig: widgetAuth,
+    resolveTrustedSessionBinding: async () => null,
+    listInstances: () => [],
+  }),
 }));
 
 import WordPressAssistantConnectorSetupPage from "../setup-page";
