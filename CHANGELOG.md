@@ -42,4 +42,5 @@ project's merged pull request and release-tag history.
 - ci(release): pin reusable-extension-release to gated v0.1.1 (release-approval wall) (#30)
 - chore: add cinatra.vendor connector provenance metadata (#31)
 - chore(deps): declare cinatra.consumes for closure-gate enrollment (#32)
+- Declare WordPress as the paired brand for the connector card’s screen-reader label.
 

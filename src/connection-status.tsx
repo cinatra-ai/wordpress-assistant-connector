@@ -9,7 +9,7 @@
 // key + webhook secret the WordPress plugin pastes) have been generated. The
 // page seeds the card from that read, and Check re-runs the same read through
 // the page's server action: the badge shows "Checking…" while it runs, then
-// Connected or Disconnected. A failed read resolves to Disconnected.
+// Connected or Disconnected. A failed read shows "Status not known".
 
 import { useCallback, useState } from "react";
 import { RefreshCwIcon } from "lucide-react";
@@ -17,45 +17,31 @@ import { Button } from "@cinatra-ai/design-primitives";
 import { ConnectionStatusCard } from "@cinatra-ai/sdk-ui/connection-status-card";
 import type { ConnectionStatus } from "@cinatra-ai/sdk-ui/connection-status-badge";
 
-export type ConnectionReading = { connected: boolean };
+export type ConnectionReading = { connected: boolean | null };
 
-/**
- * One Check: report "checking", run the read, then report its answer. A read
- * that throws reports "disconnected", never an error.
- */
-async function runConnectionCheck(
-  recheck: () => Promise<ConnectionReading>,
-  report: (status: ConnectionStatus) => void,
-): Promise<ConnectionStatus> {
-  report("checking");
-  let status: ConnectionStatus;
-  try {
-    status = (await recheck()).connected ? "connected" : "disconnected";
-  } catch {
-    status = "disconnected";
-  }
-  report(status);
-  return status;
+function connectionStatus(connected: boolean | null): ConnectionStatus | null {
+  if (connected === null) return null;
+  return connected ? "connected" : "disconnected";
 }
 
 export function WordPressAssistantConnectionStatus({
   initialConnected,
   recheck,
 }: {
-  initialConnected: boolean;
+  initialConnected: boolean | null;
   recheck: () => Promise<ConnectionReading>;
 }) {
-  const [status, setStatus] = useState<ConnectionStatus>(
-    initialConnected ? "connected" : "disconnected",
+  const [status, setStatus] = useState<ConnectionStatus | null>(
+    connectionStatus(initialConnected),
   );
-  const [pending, setPending] = useState(false);
+  const pending = status === "checking";
 
   const check = useCallback(async () => {
-    setPending(true);
+    setStatus("checking");
     try {
-      await runConnectionCheck(recheck, setStatus);
-    } finally {
-      setPending(false);
+      setStatus(connectionStatus((await recheck()).connected));
+    } catch {
+      setStatus(null);
     }
   }, [recheck]);
 

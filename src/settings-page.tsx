@@ -113,7 +113,7 @@ export async function WordPressAssistantSettingsPage({
   statusCard,
   readCredentials = readWidgetCredentials,
 }: {
-  statusCard?: (connected: boolean) => ReactNode;
+  statusCard?: (connected: boolean | null) => ReactNode;
   readCredentials?: typeof readWidgetCredentials;
 } = {}) {
   // 'manage' (not 'read'): this render performs webhook-registration writes on
@@ -252,7 +252,7 @@ export async function WordPressAssistantSettingsPage({
             <ConnectorSetupColumns
               conformanceId="connector-setup"
               fields={fields}
-              aside={statusCard(Boolean(config))}
+              aside={statusCard(readFailed ? null : Boolean(config))}
             />
           ) : (
             fields

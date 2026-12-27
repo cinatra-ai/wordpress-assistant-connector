@@ -18,8 +18,8 @@ vi.mock("@cinatra-ai/sdk-ui/connector-setup-columns", () => ({
     React.createElement(React.Fragment, null, fields, aside),
 }));
 vi.mock("@cinatra-ai/sdk-ui/connection-status-card", () => ({
-  ConnectionStatusCard: ({ status }: { status: string }) =>
-    React.createElement("section", { "data-badge": status }),
+  ConnectionStatusCard: ({ status }: { status: string | null }) =>
+    React.createElement("section", { "data-badge": status ?? "unknown" }, status ?? "Status not known"),
 }));
 vi.mock("@cinatra-ai/sdk-ui/connector-setup-page", () => ({
   ConnectorSetupPage: ({ children }: { children?: React.ReactNode }) =>
@@ -77,7 +77,7 @@ describe("setup page credentials", () => {
     expect(html).not.toContain("Generate credentials");
     expect(html).not.toContain("<input");
     expect(html).not.toContain("<form");
-    expect(html).toContain('data-badge="disconnected"');
+    expect(html).toContain('data-badge="unknown">Status not known');
   });
 
   it("uses the first success for both columns even if a retry would fail", async () => {
@@ -108,10 +108,10 @@ describe("setup page credentials", () => {
   it.each([
     ["the read throws", { read: failRead }],
     ["the widget-auth service is not registered", null],
-  ])("loads and shows Disconnected when %s", async (_case, widgetAuth) => {
+  ])("loads and shows Status not known when %s", async (_case, widgetAuth) => {
     bindHost(widgetAuth);
     const html = await renderPage();
-    expect(html).toContain('data-badge="disconnected"');
+    expect(html).toContain('data-badge="unknown">Status not known');
     expect(html).toContain("The credentials could not be read.");
   });
 

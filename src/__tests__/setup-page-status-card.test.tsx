@@ -77,7 +77,7 @@ vi.mock("@cinatra-ai/sdk-ui/connection-status-card", () => ({
     action,
     heading = "Connection status",
   }: {
-    status: string;
+    status: string | null;
     label?: string;
     action?: React.ReactNode;
     heading?: string;
@@ -86,7 +86,9 @@ vi.mock("@cinatra-ai/sdk-ui/connection-status-card", () => ({
       "section",
       { "data-status": status },
       heading,
-      React.createElement("span", { "data-badge": status }, label ?? status),
+      React.createElement("span", { "data-badge": status ?? "unknown" },
+        status === null ? "Status not known" : label ?? status,
+      ),
       action,
     ),
 }));
@@ -101,6 +103,7 @@ vi.mock("../deps", () => ({
 }));
 
 import WordPressAssistantConnectorSetupPage from "../setup-page";
+import { WordPressAssistantConnectionStatus } from "../connection-status";
 import {
   metadata,
   WebhookSubscriptionsSection,
@@ -172,12 +175,12 @@ describe("setup page connection status card", () => {
 
   it.each([
     { config: CREDENTIALS, readFailed: false, connected: true, message: "Last generated" },
-    { config: null, readFailed: true, connected: false, message: "The credentials could not be read" },
+    { config: null, readFailed: true, connected: null, message: "The credentials could not be read" },
   ])("shares one injected read between fields and status when readFailed=$readFailed", async ({
     config, readFailed, connected, message,
   }) => {
     const readCredentials = vi.fn(() => ({ config, readFailed }));
-    const statusCard = vi.fn((_connected: boolean) => null);
+    const statusCard = vi.fn((_connected: boolean | null) => null);
     const page = document.createElement("div");
     page.innerHTML = renderToStaticMarkup(await WordPressAssistantSettingsPage({ readCredentials, statusCard }));
     expect(readCredentials).toHaveBeenCalledTimes(1);
@@ -241,6 +244,34 @@ describe("setup page connection status card", () => {
     page.expectStatus("connected");
   });
 
+  it("recovers from Status not known on the next successful Check", async () => {
+    const page = mountPage();
+    widgetAuth.mockReturnValue(CREDENTIALS);
+    await page.render();
+    page.expectStatus("connected");
+
+    widgetAuth.mockImplementationOnce(failRead);
+    await page.click();
+    page.expectStatus("unknown");
+    await page.click();
+    page.expectStatus("connected");
+  });
+
+  it("shows Status not known and re-enables Check when the action throws", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    onTestFinished(async () => {
+      await act(async () => root.unmount());
+    });
+    await act(async () => root.render(
+      <WordPressAssistantConnectionStatus initialConnected recheck={failRead} />,
+    ));
+    const button = container.querySelector("button")!;
+    await act(async () => button.click());
+    expect(container.querySelector('[data-badge="unknown"]')?.textContent).toBe("Status not known");
+    expect(button.disabled).toBe(false);
+  });
+
   it("resets a failed Check even when both page readings are Connected", async () => {
     const page = mountPage();
     widgetAuth.mockReturnValue(CREDENTIALS);
@@ -252,7 +283,7 @@ describe("setup page connection status card", () => {
     await page.click();
     page.expectStatus("checking");
     await release();
-    page.expectStatus("disconnected");
+    page.expectStatus("unknown");
 
     await page.render();
     page.expectStatus("connected");
@@ -298,7 +329,7 @@ describe("setup page connection status card", () => {
     expect(widgetAuth).toHaveBeenCalledTimes(3);
   });
 
-  it("shows Disconnected and re-enables Check without reading when read access is refused", async () => {
+  it("shows Status not known and re-enables Check without reading when read access is refused", async () => {
     const page = mountPage();
     widgetAuth.mockReturnValue(CREDENTIALS);
     await page.render();
@@ -306,7 +337,7 @@ describe("setup page connection status card", () => {
 
     requireExtensionAction.mockRejectedValueOnce(new Error("refused"));
     await page.click();
-    page.expectStatus("disconnected");
+    page.expectStatus("unknown");
     expect(widgetAuth).toHaveBeenCalledTimes(1);
   });
 });
