@@ -16,7 +16,7 @@ await vi.hoisted(async () => {
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("lucide-react", () => ({ RefreshCwIcon: () => null, Check: () => null, Copy: () => null }));
+vi.mock("lucide-react", () => ({ RefreshCwIcon: () => null, Check: () => null, Copy: () => null, OctagonXIcon: () => null }));
 const requireExtensionAction = vi.fn();
 vi.mock("@cinatra-ai/sdk-extensions", () => ({
   requireExtensionAction: (...args: unknown[]) => requireExtensionAction(...args),

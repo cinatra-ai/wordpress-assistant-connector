@@ -10,7 +10,12 @@ vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children?: React.ReactNode }) =>
     React.createElement("a", { href }, children),
 }));
-vi.mock("lucide-react", () => ({ RefreshCwIcon: () => null, Check: () => null, Copy: () => null }));
+vi.mock("lucide-react", () => ({
+  RefreshCwIcon: () => null,
+  Check: () => null,
+  Copy: () => null,
+  OctagonXIcon: () => React.createElement("svg", { "data-icon": "octagon-x" }),
+}));
 const requireExtensionAction = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("@cinatra-ai/sdk-extensions", () => ({ requireExtensionAction }));
 vi.mock("@cinatra-ai/sdk-ui/connector-setup-columns", () => ({
@@ -62,6 +67,13 @@ async function renderPage(): Promise<string> {
   return renderToStaticMarkup(await WordPressAssistantConnectorSetupPage(PROPS));
 }
 
+/** The failed read as the page draws it: the shared error alert, at the top of the Setup tab. */
+const FAILED_READ_ALERT =
+  '<section class="flex flex-col gap-4"><div data-slot="alert" data-variant="destructive" role="alert">' +
+  '<svg data-icon="octagon-x"></svg>' +
+  '<div data-slot="alert-title">The credentials could not be read.</div>' +
+  '<div data-slot="alert-description">Reload the page to try again.</div></div>';
+
 describe("setup page credentials", () => {
   const credentials = { apiKey: "test-key", webhookSecret: "test-secret", generatedAt: "2026-01-01" };
   function failRead(): never {
@@ -73,7 +85,7 @@ describe("setup page credentials", () => {
     bindHost({ read });
     const html = await renderPage();
     expect(read).toHaveBeenCalledTimes(1);
-    expect(html).toContain("The credentials could not be read. Reload the page to try again.");
+    expect(html).toContain(FAILED_READ_ALERT);
     expect(html).not.toContain("Generate credentials");
     expect(html).not.toContain("<input");
     expect(html).not.toContain("<form");
@@ -92,6 +104,7 @@ describe("setup page credentials", () => {
     expect(html).toContain('value="test-key"');
     expect(html).toContain('value="test-secret"');
     expect(html).toContain("Regenerate credentials");
+    expect(html).not.toContain('data-slot="alert"');
     expect(html).toContain('data-badge="connected"');
   });
 
@@ -112,7 +125,7 @@ describe("setup page credentials", () => {
     bindHost(widgetAuth);
     const html = await renderPage();
     expect(html).toContain('data-badge="unknown">Status not known');
-    expect(html).toContain("The credentials could not be read.");
+    expect(html).toContain(FAILED_READ_ALERT);
   });
 
   it("does not offer to generate over credentials it could not read", async () => {
@@ -127,6 +140,7 @@ describe("setup page credentials", () => {
     const html = await renderPage();
     expect(html).toContain('data-badge="disconnected"');
     expect(html).toContain("No credentials generated yet");
+    expect(html).not.toContain('data-slot="alert"');
     expect(html).toContain("<form");
   });
 });
