@@ -28,3 +28,15 @@ export function Field(props: React.ComponentProps<"div">) {
 export function FieldLabel(props: React.ComponentProps<"label">) {
   return <label data-slot="field-label" {...props} />;
 }
+
+export function Alert({ variant, ...props }: React.ComponentProps<"div"> & { variant?: string }) {
+  return <div data-slot="alert" data-variant={variant ?? "default"} role="alert" {...props} />;
+}
+
+export function AlertTitle(props: React.ComponentProps<"div">) {
+  return <div data-slot="alert-title" {...props} />;
+}
+
+export function AlertDescription(props: React.ComponentProps<"div">) {
+  return <div data-slot="alert-description" {...props} />;
+}

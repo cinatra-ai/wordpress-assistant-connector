@@ -3,7 +3,18 @@ import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
-import { Badge, Button, Input, FieldGroup, Field, FieldLabel } from "@cinatra-ai/design-primitives";
+import { OctagonXIcon } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Field,
+  FieldGroup,
+  FieldLabel,
+  Input,
+} from "@cinatra-ai/design-primitives";
 import { ConnectorSetupColumns } from "@cinatra-ai/sdk-ui/connector-setup-columns";
 import { ConnectorSetupPage } from "@cinatra-ai/sdk-ui/connector-setup-page";
 // Shared design-system Tabs primitive (cinatra-ai/cinatra#1103) — own subpath
@@ -152,13 +163,19 @@ export async function WordPressAssistantSettingsPage({
 
   const fields = (
     <section className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        {config
-          ? `Last generated ${generatedAt}. Regenerating immediately invalidates the previous values.`
-          : readFailed
-            ? "The credentials could not be read. Reload the page to try again."
+      {readFailed ? (
+        <Alert variant="destructive">
+          <OctagonXIcon aria-hidden="true" />
+          <AlertTitle>The credentials could not be read.</AlertTitle>
+          <AlertDescription>Reload the page to try again.</AlertDescription>
+        </Alert>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {config
+            ? `Last generated ${generatedAt}. Regenerating immediately invalidates the previous values.`
             : "No credentials generated yet. Click Generate credentials to create an API key and webhook secret."}
-      </p>
+        </p>
+      )}
 
       {config ? (
         <FieldGroup className="border-t border-line pt-4">
